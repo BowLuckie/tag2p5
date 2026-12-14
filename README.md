@@ -12,8 +12,8 @@ p1 is controlled by A and D keys and p2 is left and right arrows.
 Requires the [Odin compiler](https://odin-lang.org/) with vendor libraries installed.
 
 ```sh
-just build    # build only
-just          # build and run
+make build    # build only
+make          # build and run
 just gdb      # build and run under gdb
 ```
 
@@ -21,7 +21,7 @@ Or manually:
 
 ```sh
 mkdir -p build
-odin build src -debug -out:build/main
+odin build src -debug -collection:ext=./ext/ -define:RAYLIB_SHARED=false -extra-linker-flags:-L.cache/odin -out:build/main
 ./build/main
 ```
 
@@ -30,7 +30,7 @@ odin build src -debug -out:build/main
 Maps are defined by a directory under `assets/arenas/<name>/` containing:
 
 - **`<name>.txt`**: arena config, see format below
-- **`pretty.json`**:  a Tiled `.tmx` exported as JSON, must use the "Embed in Map" option when adding the tileset to Tiled, otherwise the parser will fail
+- **`*.json`**:  a Tiled `.tmx` exported as JSON, must use the "Embed in Map" option when adding the tileset to Tiled, otherwise the parser will fail
 - **`*.png`**: tileset image, parallax background layers, and a thumbnail
 
 ### Arena config format
@@ -62,12 +62,10 @@ Recommended tile size is 16×16, matching `PLAYER_RAD`.
 
 ## Tech
 
-- **Odin** — the language and build system
+- **Odin** — language
 - **Raylib** — windowing, rendering, input, texture loading
-- **Clay** — retained-mode UI (menus, HUD, map select) with a Raylib renderer
-- **Tiled** — map editor; the JSON parser reads embedded tilesets and per-tile collision data directly
-
-Thanks to [Nic Barker](https://github.com/nicbarker) for [Clay](https://github.com/nicbarker/clay), it made the UI layer a pleasure to build
+- **Clay** — ui
+- **Tiled** — map editor
 
 ## License
 
