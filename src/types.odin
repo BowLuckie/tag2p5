@@ -33,6 +33,15 @@ SoundEffect :: enum {
 	Jump,
 }
 
+AudioChannel :: enum {
+	Music,
+	SFX,
+}
+
+AudioIcons :: struct {
+	on, off: Texture2D,
+}
+
 Segment :: struct {
 	a, b:  Vector2,
 	bound: Aabb,
@@ -59,15 +68,17 @@ Game :: struct {
 
 	// the current screen that is focused, eg `.Paused` `.MainMenu`
 	play_state:          GameState,
-	deffered:            Maybe(Deffered),
+	menu_index:          int,
+	pressed_button:      string,
+	defferred:            Maybe(Defferred),
 	fade:                Fade,
 
 	// memory storage feilds
 	clay_memory:         []Byte,
-	uiel_idx:            int,
 	assets:              GameAssets,
 	font:                [Fonts]rl.Font,
 	sounds:              map[SoundEffect]rl.Sound,
+	muted:               [AudioChannel]bool,
 }
 
 Level :: struct {
@@ -97,16 +108,12 @@ Arena :: struct {
 }
 
 GameAssets :: struct {
-	play_button_tex:    Texture2D,
-	quit_button_tex:    Texture2D,
-	pause_button_tex:   Texture2D,
-	restart_button_tex: Texture2D,
-	menu_button_tex:    Texture2D,
-	cursor_tex:         Texture2D,
-	menu_bg_tex:        Texture2D,
+	audio_icons: [AudioChannel]AudioIcons,
+	cursor_tex:  Texture2D,
+	menu_bg_tex: Texture2D,
 }
 
-Deffered :: struct {
+Defferred :: struct {
 	action:    proc(game: ^Game),
 	remaining: Timer,
 }

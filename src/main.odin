@@ -13,9 +13,8 @@ main :: proc() {
 	init_raylib()
 
 	clay_arena := create_clay_arena()
-	game := new_game()
-
 	music_player := new_mplayer()
+	game := new_game()
 
 	defer {
 		free_game(&game)
@@ -26,17 +25,18 @@ main :: proc() {
 	}
 
 	for !rl.WindowShouldClose() {
+		defer free_all(context.temp_allocator)
 		dt := rl.GetFrameTime()
 
 		update_clay(dt)
 		handle_keypresses(&game)
 		update_game(&game, dt)
 
-		ui_commands := build_ui(&game, dt)
-		render_game(&game, mouse_pos(), game.target, ui_commands)
+		fade_update(&game, dt)
+		render_game(&game, mouse_pos(), game.target, dt)
 		draw_screen(game.target)
 
-		update_music(&music_player, dt)
+		update_music(&music_player, dt, game.muted[.Music])
 
 		if game.suicidal {
 			break

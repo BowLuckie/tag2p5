@@ -8,7 +8,6 @@ import "core:mem"
 import "core:os"
 import "core:strconv"
 import "core:strings"
-import clay "ext:clay"
 import "ext:renderer"
 import rl "vendor:raylib"
 
@@ -28,23 +27,19 @@ new_game :: proc(lvl_idx: int = 0) -> Game {
 	return game
 }
 
-reload_game :: proc(game: ^Game, idx: int) {
-	lvl_idx := idx
-	free_game(game)
-	game^ = new_game(lvl_idx)
-	game.play_state = .Playing
-}
-
 restart_game :: proc(game: ^Game) {
 	idx := game.pending_restart_idx
-	reload_game(game, idx)
+	muted := game.muted
+	free_game(game)
+	game^ = new_game(idx)
+	game.muted = muted
 	game.play_state = .Playing
 	game.pending_restart_idx = -1
 }
 
 
 update_game :: proc(game: ^Game, dt: f32) {
-	update_deffered(game, dt)
+	update_defferred(game, dt)
 	if game.play_state != .Playing {return}
 	for &player in game.levels[game.lvl_idx].players {
 		update_entity(game, &player, dt)
@@ -135,6 +130,7 @@ free_game :: proc(game: ^Game) {
 	if len(game.levels) == 0 {return}
 
 	for &lvl in game.levels {
+		rl.UnloadTexture(lvl.thumb)
 		free_arena(&lvl.arena)
 
 		for p in lvl.players {
@@ -147,6 +143,12 @@ free_game :: proc(game: ^Game) {
 
 	delete(game.levels)
 	rl.UnloadRenderTexture(game.target)
+	rl.UnloadTexture(game.assets.cursor_tex)
+	rl.UnloadTexture(game.assets.menu_bg_tex)
+	for icons in game.assets.audio_icons {
+		if icons.on.id != 0 do rl.UnloadTexture(icons.on)
+		if icons.off.id != 0 do rl.UnloadTexture(icons.off)
+	}
 
 	for _, sound in game.sounds {
 		rl.UnloadSound(sound)
@@ -309,22 +311,28 @@ free_arena :: proc(arena: ^Arena) {
 	delete(arena.arena_buf)
 }
 
+load_audio_icon :: proc(path: cstring) -> Texture2D {
+	if !rl.FileExists(path) do return {}
+	return rl.LoadTexture(path)
+}
+
 create_game :: proc(levels: []Level, lvl_idx: int, game_time: f32 = GAME_TIME) -> Game {
-	restart_tex := rl.LoadTexture(ASSET_DIR + UI_DIR + "restart.png")
-	play_tex := rl.LoadTexture(ASSET_DIR + UI_DIR + "play.png")
-	pause_tex := rl.LoadTexture(ASSET_DIR + UI_DIR + "pause.png")
-	mm_tex := rl.LoadTexture(ASSET_DIR + UI_DIR + "menu.png")
 	main_menu_tex := rl.LoadTexture(ASSET_DIR + GAME_DIR + "bgmenu.png")
 	cursor_tex := rl.LoadTexture(ASSET_DIR + GAME_DIR + "cursor.png")
 
 	assets := GameAssets {
-		play_button_tex    = play_tex,
-		quit_button_tex    = mm_tex,
-		pause_button_tex   = pause_tex,
-		menu_button_tex    = mm_tex,
-		restart_button_tex = restart_tex,
-		menu_bg_tex        = main_menu_tex,
-		cursor_tex         = cursor_tex,
+		audio_icons = {
+			.Music = {
+				on = load_audio_icon(ASSET_DIR + GAME_DIR + "music_on.png"),
+				off = load_audio_icon(ASSET_DIR + GAME_DIR + "music_off.png"),
+			},
+			.SFX = {
+				on = load_audio_icon(ASSET_DIR + GAME_DIR + "sfx_on.png"),
+				off = load_audio_icon(ASSET_DIR + GAME_DIR + "sfx_off.png"),
+			},
+		},
+		menu_bg_tex = main_menu_tex,
+		cursor_tex  = cursor_tex,
 	}
 
 	game := Game {
@@ -335,7 +343,6 @@ create_game :: proc(levels: []Level, lvl_idx: int, game_time: f32 = GAME_TIME) -
 		target              = rl.LoadRenderTexture(GAME_WIDTH, GAME_HEIGHT),
 		lvl_idx             = lvl_idx,
 		pending_restart_idx = -1,
-		uiel_idx            = 0,
 		suicidal            = false,
 	}
 
@@ -407,17 +414,14 @@ draw_segs :: proc(segs: []Segment) {
 	}
 }
 
-render_game :: proc(
-	game: ^Game,
-	mpos: Vector2,
-	target: rl.RenderTexture2D,
-	ui_commands: clay.ClayArray(clay.RenderCommand),
-) {
+render_game :: proc(game: ^Game, mpos: Vector2, target: rl.RenderTexture2D, dt: f32) {
 	rl.BeginTextureMode(target)
 	defer rl.EndTextureMode()
 	rl.ClearBackground(rl.WHITE)
 
-	if game.play_state != .MainMenu && game.play_state != .MapSel {
+	if game.play_state == .MainMenu || game.play_state == .MapSel {
+		draw_menu_background(game)
+	} else {
 		rl.ClearBackground(SKY_COLOR)
 		draw_parallax_layers(game^)
 
@@ -436,11 +440,7 @@ render_game :: proc(
 		rl.EndMode2D()
 	}
 
-	if game.play_state == .GameOver {
-		// TODO: make the loser be drawn on game over
-	}
-
-	commands := ui_commands
+	commands := build_ui(game, dt)
 	renderer.clay_raylib_render(&commands)
 
 	rl.DrawTexturePro(
@@ -491,530 +491,6 @@ draw_parallax_layers :: proc(game: Game) {
 	}
 }
 
-draw_text :: proc(
-	text: cstring,
-	font_size: uint = 100,
-	PosX, PosY: i32,
-	color: rl.Color = rl.BLACK,
-) {
-	text_width := rl.MeasureText(text, i32(font_size))
-	rl.DrawText(text, PosX - text_width / 2, PosY - i32(font_size) / 2, i32(font_size), color)
-}
-
-@(private = "file")
-fade_in_from_transparent :: proc "c" (
-	target: clay.TransitionData,
-	properties: bit_set[clay.TransitionProperty;i32],
-) -> clay.TransitionData {
-	state := target
-	state.backgroundColor.a = 0
-	return state
-}
-
-@(private = "file")
-fade_out_to_transparent :: proc "c" (
-	initial: clay.TransitionData,
-	properties: bit_set[clay.TransitionProperty;i32],
-) -> clay.TransitionData {
-	state := initial
-	state.backgroundColor.a = 0
-	return state
-}
-
-build_ui :: proc(game: ^Game, dt: f32) -> clay.ClayArray(clay.RenderCommand) {
-	fade_update(game, dt)
-
-	clay.BeginLayout()
-	switch game.play_state {
-	case .MainMenu:
-		ui_main_menu(game)
-	case .MapSel:
-		ui_map_select(game)
-	case .Playing:
-		ui_hud(game)
-	case .Paused:
-		ui_hud(game)
-		ui_pause_menu(game)
-	case .GameOver:
-		ui_hud(game)
-		ui_game_over(game)
-	}
-	ui_black_fade(game)
-
-	return clay.EndLayout(dt)
-}
-
-@(private = "file")
-ui_black_fade :: proc(game: ^Game) {
-	a := fade_black_alpha(game)
-	if a <= 0 do return
-	if UI(ID("black_fade"))(
-	clay.ElementDeclaration {
-		layout = clay.LayoutConfig {
-			sizing = clay.Sizing{width = clay.SizingGrow(), height = clay.SizingGrow()},
-		},
-		backgroundColor = clay.Color{0, 0, 0, 255 * a},
-		floating = clay.FloatingElementConfig {
-			attachTo = .Root,
-			attachment = {element = .LeftTop, parent = .LeftTop},
-			zIndex = 1000,
-		},
-	},
-	) {}
-}
-
-@(private = "file")
-ui_main_menu :: proc(game: ^Game) {
-	if UI(ID("menu_root"))(
-	clay.ElementDeclaration {
-		layout = clay.LayoutConfig {
-			sizing = clay.Sizing{width = clay.SizingGrow(), height = clay.SizingGrow()},
-			layoutDirection = .TopToBottom,
-			childAlignment = {x = .Center, y = .Top},
-		},
-		image = clay.ImageElementConfig{imageData = &game.assets.menu_bg_tex},
-	},
-	) {
-		if UI(ID("menu_title_section"))(
-		clay.ElementDeclaration {
-			layout = clay.LayoutConfig {
-				sizing = clay.Sizing{width = clay.SizingGrow(), height = clay.SizingPercent(0.4)},
-				childAlignment = {x = .Center, y = .Center},
-			},
-		},
-		) {
-			clay.Text(
-				"TAG 2.5",
-				clay.TextElementConfig {
-					fontId = 0,
-					fontSize = 96 * 2,
-					textColor = clay.Color{34, 32, 52, 255},
-				},
-			)
-		}
-
-		if UI(ID("menu_middle_spacer"))(
-		clay.ElementDeclaration {
-			layout = clay.LayoutConfig {
-				sizing = clay.Sizing{width = clay.SizingGrow(), height = clay.SizingGrow()},
-			},
-		},
-		) {}
-
-		if UI(ID("menu_bottom_stack"))(
-		clay.ElementDeclaration {
-			layout = clay.LayoutConfig {
-				sizing = clay.Sizing{width = clay.SizingGrow(), height = clay.SizingFixed(220)},
-				layoutDirection = .TopToBottom,
-				childAlignment = {x = .Right, y = .Bottom},
-				padding = {right = 48, top = 0, bottom = 24, left = 0},
-				childGap = 16,
-			},
-		},
-		) {
-			if text_button(ID("PlayText"), "Play", 86) {
-				game.play_state = .MapSel
-			}
-			if text_button(ID("QuitText"), "Quit", 86) {
-				game.suicidal = true
-			}
-		}
-	}
-}
-
-@(private = "file")
-text_button :: proc(id: clay.ElementId, label: string, font_size: u16) -> bool {
-	clicked := false
-	if UI(id)(clay.ElementDeclaration{layout = clay.LayoutConfig{padding = {8, 8, 8, 8}}}) {
-		clay.Text(
-			label,
-			clay.TextElementConfig {
-				fontId = 0,
-				fontSize = font_size,
-				textColor = clay.Color{34, 32, 52, 255},
-			},
-		)
-		if clay.Hovered() && rl.IsMouseButtonPressed(.LEFT) {
-			clicked = true
-		}
-	}
-	return clicked
-}
-
-@(private = "file")
-ui_map_select :: proc(game: ^Game) {
-	if UI(ID("mapselect_root"))(
-	clay.ElementDeclaration {
-		layout = clay.LayoutConfig {
-			sizing = clay.Sizing{width = clay.SizingGrow(), height = clay.SizingGrow()},
-		},
-		backgroundColor = clay.Color{20, 20, 30, 255},
-	},
-	) {
-		if UI(ID("mapselect_title_anchor"))(
-		clay.ElementDeclaration {
-			floating = clay.FloatingElementConfig {
-				attachTo = clay.FloatingAttachToElement.Root,
-				attachment = clay.FloatingAttachPoints {
-					element = clay.FloatingAttachPointType.CenterCenter,
-					parent = clay.FloatingAttachPointType.CenterTop,
-				},
-				offset = {0, GAME_HEIGHT * 0.15},
-				zIndex = 1,
-			},
-		},
-		) {
-			clay.Text(
-				"MAP SELECT",
-				clay.TextElementConfig {
-					fontId = 0,
-					fontSize = 144,
-					textColor = clay.Color{255, 255, 255, 255},
-				},
-			)
-		}
-
-		if UI(ID("mapselect_list_anchor"))(
-		clay.ElementDeclaration {
-			floating = clay.FloatingElementConfig {
-				attachTo = clay.FloatingAttachToElement.Root,
-				attachment = clay.FloatingAttachPoints {
-					element = clay.FloatingAttachPointType.CenterCenter,
-					parent = clay.FloatingAttachPointType.CenterTop,
-				},
-				offset = {0, GAME_HEIGHT * 0.5},
-				zIndex = 1,
-			},
-		},
-		) {
-			if UI(ID("map_list"))(
-			clay.ElementDeclaration {
-				layout = clay.LayoutConfig {
-					layoutDirection = .LeftToRight,
-					childGap = 64,
-					sizing = clay.Sizing {
-						width = clay.SizingFixed(GAME_WIDTH),
-						height = clay.SizingFixed(880),
-					},
-					childAlignment = {x = .Left, y = .Center},
-					padding = clay.Padding{top = 40, bottom = 40, left = 40, right = 40},
-				},
-				clip = clay.ClipElementConfig {
-					horizontal = true,
-					childOffset = clay.GetScrollOffset(),
-				},
-			},
-			) {
-				for item, i in game.levels {
-					if UI(clay.ID("MapCard", u32(i)))(
-					clay.ElementDeclaration {
-						layout = clay.LayoutConfig {
-							layoutDirection = .TopToBottom,
-							sizing = clay.Sizing {
-								width = clay.SizingFixed(760),
-								height = clay.SizingFixed(820),
-							},
-							childAlignment = {x = .Center, y = .Center},
-							padding = clay.Padding{top = 36, bottom = 36, left = 36, right = 36},
-							childGap = 28,
-						},
-						backgroundColor = clay.Hovered() ? clay.Color{80, 80, 100, 255} : clay.Color{45, 45, 58, 255},
-						cornerRadius = clay.CornerRadius{12, 12, 12, 12},
-					},
-					) {
-						if clay.Hovered() && rl.IsMouseButtonPressed(.LEFT) {
-							// reload_game(game)
-							// game.lvl_idx = i
-							// game.play_state = .Playing
-							game.pending_restart_idx = i
-							// fmt.println(i)
-						}
-
-						if UI(clay.ID("MapThumb", u32(i)))(
-						clay.ElementDeclaration {
-							layout = clay.LayoutConfig {
-								sizing = clay.Sizing {
-									width = clay.SizingFixed(680),
-									height = clay.SizingFixed(680),
-								},
-							},
-							image = clay.ImageElementConfig{imageData = &game.levels[i].thumb},
-							cornerRadius = clay.CornerRadius{10, 10, 10, 10},
-						},
-						) {}
-
-						clay.Text(
-							game.levels[i].title,
-							clay.TextElementConfig {
-								fontId = 0,
-								fontSize = 40,
-								textColor = clay.Color{255, 255, 255, 255},
-							},
-						)
-					}
-				}
-			}
-		}
-	}
-}
-
-@(private = "file")
-ui_hud :: proc(game: ^Game) {
-	if UI(ID("hud_root"))(
-	clay.ElementDeclaration {
-		layout = clay.LayoutConfig {
-			sizing = clay.Sizing{width = clay.SizingGrow(), height = clay.SizingGrow()},
-			layoutDirection = .TopToBottom,
-			childAlignment = clay.ChildAlignment{x = .Center},
-			padding = clay.Padding{top = 24, bottom = 24},
-		},
-		floating = clay.FloatingElementConfig {
-			attachTo = .Root,
-			attachment = {element = .LeftTop, parent = .LeftTop},
-			zIndex = 777,
-		},
-	},
-	) {
-		t := game.levels[game.lvl_idx].game_time
-		text_color: clay.Color
-
-		if t < 10 && i32(t) % 2 == 0 {
-			text_color = clay.Color{255, 40, 40, 255}
-		} else {
-			text_color = clay.Color{20, 20, 30, 255}
-		}
-
-		if UI(ID("timer"))(
-		clay.ElementDeclaration{layout = clay.LayoutConfig{childAlignment = {x = .Center}}},
-		) {
-			clay.Text(
-				fmt.tprintf("%d", i32(t)),
-				clay.TextElementConfig{fontId = 0, fontSize = 96, textColor = text_color},
-			)
-		}
-
-		if UI(ID("hud_mid_spacer"))(
-		clay.ElementDeclaration {
-			layout = {sizing = {width = clay.SizingGrow(), height = clay.SizingGrow()}},
-		},
-		) {}
-
-		if image_button(ID("pause_button"), &game.assets.pause_button_tex, 96, 96) {
-			game.play_state = .Paused
-		}
-	}
-}
-
-@(private = "file")
-ui_pause_menu :: proc(game: ^Game) {
-	a := fade_overlay_alpha(game)
-	ok := !fade_busy(game)
-
-	if UI(ID("pause_overlay"))(
-	clay.ElementDeclaration {
-		layout = clay.LayoutConfig {
-			sizing = clay.Sizing{width = clay.SizingGrow(), height = clay.SizingGrow()},
-		},
-		backgroundColor = clay.Color{0, 0, 0, 160 * a},
-		floating = clay.FloatingElementConfig {
-			attachTo = .Root,
-			attachment = {element = .LeftTop, parent = .LeftTop},
-			zIndex = 900,
-		},
-	},
-	) {
-		if UI(ID("pause_root"))(
-		clay.ElementDeclaration {
-			layout = clay.LayoutConfig {
-				sizing = clay.Sizing{width = clay.SizingGrow(), height = clay.SizingGrow()},
-				layoutDirection = .TopToBottom,
-				childAlignment = {x = .Center, y = .Center},
-				childGap = 20,
-			},
-		},
-		) {
-			clay.Text(
-				"PAUSED",
-				clay.TextElementConfig {
-					fontId = 0,
-					fontSize = 144,
-					textColor = {255, 255, 255, 255 * a},
-				},
-			)
-
-			if image_button(
-				   ID("resume_button"),
-				   &game.assets.play_button_tex,
-				   260 * 1.5,
-				   60 * 1.5,
-				   a,
-			   ) &&
-			   ok {
-				leave_overlay(game, proc(g: ^Game) {g.play_state = .Playing})
-			}
-
-			if image_button(
-				   ID("resstart_button"),
-				   &game.assets.restart_button_tex,
-				   260 * 1.5,
-				   60 * 1.5,
-				   a,
-			   ) &&
-			   ok {
-				leave_overlay(game, proc(g: ^Game) {reload_game(g, g.lvl_idx)})
-			}
-
-			if image_button(
-				   ID("quit_button"),
-				   &game.assets.quit_button_tex,
-				   260 * 1.5,
-				   60 * 1.5,
-				   a,
-			   ) &&
-			   ok {
-				cover_then(game, proc(g: ^Game) {g.play_state = .MainMenu})
-			}
-		}
-	}
-}
-
-@(private = "file")
-ui_game_over :: proc(game: ^Game) {
-	a := fade_overlay_alpha(game)
-	ok := !fade_busy(game)
-
-	if UI(ID("gameover_overlay"))(
-	clay.ElementDeclaration {
-		layout = clay.LayoutConfig {
-			sizing = clay.Sizing{width = clay.SizingGrow(), height = clay.SizingGrow()},
-		},
-		backgroundColor = clay.Color{0, 0, 0, 160 * a},
-		floating = clay.FloatingElementConfig {
-			attachTo = .Root,
-			attachment = {element = .LeftTop, parent = .LeftTop},
-			zIndex = 900,
-		},
-	},
-	) {
-		if UI(ID("gameover_root"))(
-		clay.ElementDeclaration {
-			layout = clay.LayoutConfig {
-				sizing = clay.Sizing{width = clay.SizingGrow(), height = clay.SizingGrow()},
-				layoutDirection = .TopToBottom,
-				childAlignment = {x = .Center, y = .Center},
-				childGap = 20,
-			},
-		},
-		) {
-			clay.Text(
-				"Game Over!",
-				clay.TextElementConfig {
-					fontId = 0,
-					fontSize = 144,
-					textColor = {255, 255, 255, 255 * a},
-				},
-			)
-
-			if image_button(
-				   ID("restart_button"),
-				   &game.assets.restart_button_tex,
-				   260 * 1.5,
-				   60 * 1.5,
-				   a,
-			   ) &&
-			   ok {
-				leave_overlay(game, proc(g: ^Game) {reload_game(g, g.lvl_idx)})
-			}
-
-			if image_button(
-				   ID("main_menu_button"),
-				   &game.assets.menu_button_tex,
-				   260 * 1.5,
-				   60 * 1.5,
-				   a,
-			   ) &&
-			   ok {
-				cover_then(game, proc(g: ^Game) {g.play_state = .MainMenu})
-			}
-		}
-	}
-}
-
-image_button :: proc(
-	id: clay.ElementId,
-	tex: ^Texture2D,
-	width, height: f32,
-	alpha: f32 = 1,
-) -> bool {
-	clicked := false
-
-	tint: clay.Color // zero = unset, renderer falls back to white
-	if alpha < 1 {
-		tint = clay.Color{255, 255, 255, 255 * alpha}
-	}
-
-	if UI(id)(
-	clay.ElementDeclaration {
-		layout = clay.LayoutConfig {
-			sizing = clay.Sizing {
-				width = clay.SizingFixed(width),
-				height = clay.SizingFixed(height),
-			},
-		},
-		image = clay.ImageElementConfig{imageData = tex},
-		overlayColor = tint,
-	},
-	) {
-		if clay.Hovered() && rl.IsMouseButtonPressed(.LEFT) {
-			clicked = true
-		}
-	}
-
-	return clicked
-}
-
-handle_keypresses :: proc(game: ^Game) {
-	if rl.IsKeyPressed(.ESCAPE) {
-		on_esc(game)
-	} else if rl.IsKeyPressed(.ENTER) || rl.IsKeyPressed(.SPACE) {
-		on_enter(game)
-	}
-}
-
-@(private = "file")
-on_esc :: proc(game: ^Game) {
-	switch game.play_state {
-	case .MainMenu:
-		game.suicidal = true
-
-	case .MapSel:
-		game.play_state = .MainMenu
-
-	case .Playing:
-		game.play_state = .Paused
-
-	case .Paused, .GameOver:
-		game.play_state = .MainMenu
-	}
-}
-
-@(private = "file")
-on_enter :: proc(game: ^Game) {
-	#partial switch game.play_state {
-	case .MainMenu:
-		game.play_state = .MapSel
-
-	case .Paused:
-		game.play_state = .Playing
-
-	case .GameOver:
-		reload_game(game, game.lvl_idx)
-
-	case:
-		break
-	}
-}
-
 create_music_player :: proc(path: cstring) -> MusicPlayer {
 	rl.InitAudioDevice()
 
@@ -1024,11 +500,11 @@ create_music_player :: proc(path: cstring) -> MusicPlayer {
 	return MusicPlayer{music = music}
 }
 
-update_music :: proc(player: ^MusicPlayer, dt: f32) {
+update_music :: proc(player: ^MusicPlayer, dt: f32, muted: bool) {
 	player.volume += dt / 3.0
 	player.volume = min(player.volume, 1.0)
 
-	rl.SetMusicVolume(player.music, player.volume)
+	rl.SetMusicVolume(player.music, muted ? 0 : player.volume)
 	rl.UpdateMusicStream(player.music)
 }
 
@@ -1042,6 +518,7 @@ new_mplayer :: proc() -> MusicPlayer {
 }
 
 play_sound :: proc(game: ^Game, effect: SoundEffect, pitch, volume: f32) {
+	if game.muted[.SFX] do return
 	sound := game.sounds[effect]
 
 	rl.SetSoundPitch(sound, pitch)
@@ -1050,25 +527,25 @@ play_sound :: proc(game: ^Game, effect: SoundEffect, pitch, volume: f32) {
 }
 
 after :: proc(game: ^Game, delay: Timer, action: proc(game: ^Game)) {
-	if game.deffered != nil do return
-	game.deffered = Deffered {
+	if game.defferred != nil do return
+	game.defferred = Defferred {
 		action    = action,
 		remaining = delay,
 	}
 }
 
 busy :: proc(game: ^Game) -> bool {
-	return game.deffered != nil
+	return game.defferred != nil
 }
 
-update_deffered :: proc(game: ^Game, dt: Timer) {
-	d, ok := game.deffered.?
+update_defferred :: proc(game: ^Game, dt: Timer) {
+	d, ok := game.defferred.?
 	if !ok do return
 	d.remaining -= dt
 	if d.remaining > 0 {
-		game.deffered = d
+		game.defferred = d
 		return
 	}
-	game.deffered = nil
+	game.defferred = nil
 	d.action(game)
 }

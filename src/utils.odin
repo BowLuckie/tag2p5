@@ -103,7 +103,7 @@ init_raylib :: proc() {
 		&renderer.raylib_fonts,
 		renderer.Raylib_Font {
 			fontId = u16(Fonts.TheOneFont),
-			font = rl.LoadFontEx(ASSET_DIR + UI_DIR + "PeaberryBase.ttf", 96, nil, 0),
+			font = rl.LoadFontEx(ASSET_DIR + "PeaberryBase.ttf", 96, nil, 0),
 		},
 	)
 }

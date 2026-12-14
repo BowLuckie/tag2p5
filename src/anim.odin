@@ -38,7 +38,6 @@ smooth :: proc(t: f32) -> f32 {
 fade_overlay_alpha :: proc(game: ^Game) -> f32 {return smooth(game.fade.overlay)}
 fade_black_alpha :: proc(game: ^Game) -> f32 {return smooth(game.fade.black)}
 
-
 fade_busy :: proc(game: ^Game) -> bool {
 	f := &game.fade
 	return f.action != nil || f.black > 0 || f.overlay != f.overlay_goal

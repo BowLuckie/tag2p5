@@ -1,5 +1,6 @@
 package tag2p5
 
+import "ext:clay"
 import rl "vendor:raylib"
 
 ASSET_DIR :: "./assets/"
@@ -7,7 +8,6 @@ ARENAS_DIR :: "arenas/"
 ENTITY_DIR :: "e/"
 GAME_DIR :: "game/"
 MUSIC_DIR :: "music/"
-UI_DIR :: "ui/"
 
 // the arena converts a web of thousands of allocations into a single onwed object
 // so here is where we store them so we can free them all at once.
@@ -38,7 +38,11 @@ FADE :: 0.25
 
 PLAYER_RAD :: 15
 HAIRLINE_OVERLAP :: 1
-SKY_COLOR :: rl.Color{99, 155, 255, 255}
 
 TITLE_FONT_ID :: 0
 SCROLL_SPEED :: 7
+
+SKY_COLOR :: rl.Color{99, 155, 255, 255}
+INK :: clay.Color{34, 32, 52, 255}
+CREAM :: clay.Color{255, 249, 224, 255}
+SUN :: clay.Color{255, 213, 74, 255}
