@@ -68,6 +68,7 @@ button :: proc(
 ) -> bool {
 	id := ID(text)
 	hover := clay.PointerOver(id)
+	if hover do game.hovered_button = text
 	if hover && !fade_busy(game) {
 		if rl.IsMouseButtonPressed(.LEFT) do game.pressed_button = text
 		if index >= 0 && (rl.GetMouseDelta() != {} || game.pressed_button == text) {
@@ -167,6 +168,8 @@ ui_audio_buttons :: proc(game: ^Game, a: f32) {
 }
 
 build_ui :: proc(game: ^Game, dt: f32) -> clay.ClayArray(clay.RenderCommand) {
+	previous_hover := game.hovered_button
+	game.hovered_button = ""
 	clay.BeginLayout()
 	switch game.play_state {
 	case .MainMenu:
@@ -202,6 +205,10 @@ build_ui :: proc(game: ^Game, dt: f32) -> clay.ClayArray(clay.RenderCommand) {
 			floating = {attachTo = .Root, zIndex = 1000},
 		},
 		) {}
+	}
+	if game.hovered_button != "" && game.hovered_button != previous_hover &&
+	   rl.GetMouseDelta() != {} && !fade_busy(game) && !rl.IsMouseButtonDown(.LEFT) {
+		play_sound(game, .Hover, 1, 0.16)
 	}
 	if !rl.IsMouseButtonDown(.LEFT) do game.pressed_button = ""
 	return clay.EndLayout(dt)
@@ -245,7 +252,10 @@ ui_map_select :: proc(game: ^Game) {
 				},
 				) {}
 				label(level.title, 84, INK)
-				if clay.Hovered() && rl.IsMouseButtonPressed(.LEFT) && !fade_busy(game) do choose(game, 0)
+				if clay.Hovered() {
+					game.hovered_button = "preview"
+					if rl.IsMouseButtonPressed(.LEFT) && !fade_busy(game) do choose(game, 0)
+				}
 			}
 			if multiple && button(game, ">", -1, 190) do cycle_map(game, 1)
 		}
@@ -312,7 +322,7 @@ ui_hud :: proc(game: ^Game) {
 		},
 	},
 	) {
-		if button(game, "pause", -1, 168, outline = true) do game.play_state = .Paused
+		if button(game, "pause", -1, 168, outline = true) do choose(game, 0)
 	}
 }
 
@@ -326,7 +336,6 @@ ui_overlay :: proc(game: ^Game) {
 			layoutDirection = .TopToBottom,
 			childGap = 30,
 			childAlignment = {x = .Center, y = .Center},
-			padding = {top = paused ? 0 : u16(100 * (1 - a))},
 		},
 		backgroundColor = opacity(INK, 0.82 * a),
 	},
@@ -358,11 +367,13 @@ ui_overlay :: proc(game: ^Game) {
 }
 
 cycle_map :: proc(game: ^Game, direction: int) {
+	if len(game.levels) > 1 do play_sound(game, .Click, 1, 0.36)
 	game.lvl_idx = (game.lvl_idx + direction + len(game.levels)) % len(game.levels)
 	game.menu_index = 0
 }
 
 choose :: proc(game: ^Game, index: int) {
+	defer play_sound(game, .Click, 1, 0.36)
 	game.pressed_button = ""
 	start := audio_button_start(game.play_state)
 	if start >= 0 && index >= start {
@@ -375,7 +386,7 @@ choose :: proc(game: ^Game, index: int) {
 		if index == 0 {
 			game.play_state = .MapSel
 		} else {
-			game.suicidal = true
+			cover_then(game, proc(g: ^Game) {g.suicidal = true})
 		}
 	case .MapSel:
 		if index == 0 {
@@ -411,7 +422,9 @@ handle_keypresses :: proc(game: ^Game) {
 	}
 	start := audio_button_start(game.play_state)
 	count := start >= 0 ? start + len(AudioChannel) : 2
+	previous_index := game.menu_index
 	if rl.IsKeyPressed(.UP) do game.menu_index = (game.menu_index + count - 1) % count
 	if rl.IsKeyPressed(.DOWN) || rl.IsKeyPressed(.TAB) do game.menu_index = (game.menu_index + 1) % count
+	if game.menu_index != previous_index do play_sound(game, .Hover, 1, 0.16)
 	if rl.IsKeyPressed(.ENTER) || rl.IsKeyPressed(.SPACE) do choose(game, game.menu_index)
 }

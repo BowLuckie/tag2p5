@@ -49,6 +49,8 @@ free_mplayer :: proc(player: MusicPlayer) {
 
 load_sounds :: proc(game: ^Game) {
 	game.sounds[.Jump] = rl.LoadSound(ASSET_DIR + MUSIC_DIR + "boing.ogg")
+	game.sounds[.Hover] = rl.LoadSound(ASSET_DIR + MUSIC_DIR + "hover.ogg")
+	game.sounds[.Click] = rl.LoadSound(ASSET_DIR + MUSIC_DIR + "click.ogg")
 }
 
 free_sounds :: proc(game: ^Game) {

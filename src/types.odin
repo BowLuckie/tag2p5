@@ -31,6 +31,8 @@ Fonts :: enum {
 
 SoundEffect :: enum {
 	Jump,
+	Hover,
+	Click,
 }
 
 AudioChannel :: enum {
@@ -69,6 +71,7 @@ Game :: struct {
 	// the current screen that is focused, eg `.Paused` `.MainMenu`
 	play_state:          GameState,
 	menu_index:          int,
+	hovered_button:      string,
 	pressed_button:      string,
 	fade:                Fade,
 

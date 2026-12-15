@@ -1,6 +1,7 @@
 package tag2p5
 
 import "core:fmt"
+import "core:math/rand"
 import "core:mem"
 import "core:os"
 import "core:strconv"
@@ -159,8 +160,9 @@ reset_level :: proc(lvl: ^Level) {
 		offset = {GAME_WIDTH / 2, GAME_HEIGHT / 2},
 	}
 
+	index := len(lvl.players) > 0 ? rand.int_max(len(lvl.players)) : -1
 	for &p, i in lvl.players {
-		reset_player(&p, lvl.entity_spawns.players[i], i == 0)
+		reset_player(&p, lvl.entity_spawns.players[i], i == index)
 	}
 	for &s, i in lvl.springs {
 		reset_spring(&s, lvl.entity_spawns.springs[i])
