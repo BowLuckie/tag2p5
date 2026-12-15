@@ -195,6 +195,8 @@ resolve_entity_tagging :: proc(game: ^Game, dt: f32) {
 
 @(private = "file")
 resolve_tag :: proc(e1, e2: ^Player, game: ^Game) {
-	game.levels[game.lvl_idx].last_tag = TAG_IMMUNITY
-	e1.tagged, e2.tagged = e2.tagged, e1.tagged
+	if e1.tagged || e2.tagged {
+		game.levels[game.lvl_idx].last_tag = TAG_IMMUNITY
+		e1.tagged, e2.tagged = e2.tagged, e1.tagged
+	}
 }
