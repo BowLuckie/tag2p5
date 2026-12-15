@@ -17,10 +17,11 @@ load_tilemap :: proc(
 	allocator: mem.Allocator,
 ) -> (
 	tilemap: Tilemap,
+	segments: []Segment,
 	err: os.Error,
 ) {
 	jasonb, e := os.read_entire_file(path, allocator)
-	if e != nil {return {}, e}
+	if e != nil {return {}, nil, e}
 
 	tmap: TiledMap
 	old_alloc := context.allocator
@@ -34,12 +35,11 @@ load_tilemap :: proc(
 	img_path := fmt.ctprintf("%s%s%s/%s", ASSET_DIR, ARENAS_DIR, dirname, tmap.tilesets[0].image)
 	tileset_tex := rl.LoadTexture(img_path)
 
-	collide_data := make(map[u32][]f64, allocator)
-
-	context.allocator = allocator
+	// Only the generated segments need to survive loading.
+	collide_data := make(map[u32][]f64, context.temp_allocator)
 	for ttdef in tmap.tilesets[0].tiles {
 		id := u32(ttdef.id)
-		points: [dynamic]f64
+		points := make([dynamic]f64, context.temp_allocator)
 		for tprop in ttdef.properties {
 			for tlist_item in tprop.value {
 				append(&points, tlist_item.value)
@@ -47,8 +47,6 @@ load_tilemap :: proc(
 		}
 		collide_data[id] = points[:]
 	}
-	context.allocator = old_alloc
-
 	tilemap = Tilemap {
 		tiles        = layer.data,
 		width        = layer.width,
@@ -58,10 +56,9 @@ load_tilemap :: proc(
 		tileset_tex  = tileset_tex,
 		first_gid    = tmap.tilesets[0].firstgid,
 		columns      = tmap.tilesets[0].columns,
-		collide_data = collide_data,
 	}
 
-	return tilemap, nil
+	return tilemap, generate_segments(tilemap, collide_data, allocator), nil
 }
 
 @(private = "file")
@@ -73,7 +70,12 @@ get_gid_and_flags :: proc(raw: u32) -> (gid: u32, flip_h, flip_v, flip_d: bool) 
 	return
 }
 
-generate_segments :: proc(tilemap: Tilemap, allocator: mem.Allocator) -> []Segment {
+@(private = "file")
+generate_segments :: proc(
+	tilemap: Tilemap,
+	collide_data: map[u32][]f64,
+	allocator: mem.Allocator,
+) -> []Segment {
 	segments := make([dynamic]Segment, allocator)
 	for y := 0; y < tilemap.height; y += 1 {
 		for x := 0; x < tilemap.width; x += 1 {
@@ -88,6 +90,7 @@ generate_segments :: proc(tilemap: Tilemap, allocator: mem.Allocator) -> []Segme
 				flip_d,
 				Vector2{f32(x), f32(y)},
 				tilemap,
+				collide_data,
 				allocator,
 			)
 
@@ -104,12 +107,13 @@ segs_from_cdat :: proc(
 	h, v, d: bool,
 	world_tl: Vector2,
 	tilemap: Tilemap,
+	collide_data: map[u32][]f64,
 	allocator: mem.Allocator,
 ) -> []Segment {
 	trueid := int(gid) - tilemap.first_gid
 	if trueid < 0 do return {}
 
-	points_upair := tilemap.collide_data[u32(trueid)]
+	points_upair := collide_data[u32(trueid)]
 	points := squash_pairs(points_upair, allocator)
 
 	for &point in points {

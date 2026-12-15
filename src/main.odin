@@ -17,6 +17,7 @@ main :: proc() {
 	game := new_game()
 
 	defer {
+		free_fonts(renderer.raylib_fonts)
 		free_game(&game)
 		rl.CloseWindow()
 		delete(clay_arena.memory[:clay_arena.capacity])
