@@ -77,7 +77,7 @@ resolve_circ_seg :: proc "contextless" (e: ^Player, seg: Segment) -> (hit: bool,
 	return true, n
 }
 
-update_entity :: proc(game: ^Game, e: ^Player, dt: f32) {
+update_player :: proc(game: ^Game, e: ^Player, dt: f32) {
 	arena := game.levels[game.lvl_idx].arena.segments
 	movement_callback := ai_callback
 
@@ -145,14 +145,6 @@ update_entity :: proc(game: ^Game, e: ^Player, dt: f32) {
 
 			spring.animation.frame = 1
 		}
-
-		if spring.animation.frame > 0 {
-			update_animation(&spring.animation, dt)
-		}
-
-		update_animation(&spring.animation, 0)
-
-		spring.refresh -= dt
 	}
 
 	if e.vel.x < 0 {
@@ -172,7 +164,6 @@ aabb_pt :: proc "contextless" (p: rl.Vector2, r: Aabb) -> bool {
 	return rl.CheckCollisionPointRec(p, r)
 }
 
-@(private = "file")
 aabb_circ :: proc "contextless" (center: rl.Vector2, radius: f32, r: Aabb) -> bool {
 	return rl.CheckCollisionCircleRec(center, radius, r)
 }

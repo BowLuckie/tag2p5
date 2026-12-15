@@ -32,7 +32,11 @@ update_game :: proc(game: ^Game, dt: f32) {
 	if game.play_state != .Playing {return}
 	lvl := &game.levels[game.lvl_idx]
 	for &player in lvl.players {
-		update_entity(game, &player, dt)
+		update_player(game, &player, dt)
+	}
+
+	for &spring in game.levels[game.lvl_idx].springs {
+		update_spring(game, &spring, dt)
 	}
 
 	resolve_entity_tagging(game, dt)
@@ -51,4 +55,16 @@ free_game :: proc(game: ^Game) {
 	rl.UnloadRenderTexture(game.target)
 	free_game_assets(game.assets)
 	free_sounds(game)
+}
+
+update_spring :: proc(game: ^Game, spring: ^Spring, dt: f32) {
+	if spring.animation.frame > 0 {
+		update_animation(&spring.animation, dt)
+	}
+
+	update_animation(&spring.animation, 0)
+
+	spring.refresh -= dt
+
+
 }

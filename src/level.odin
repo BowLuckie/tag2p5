@@ -124,7 +124,7 @@ create_level :: proc(dirname: string, game_assets: GameAssets) -> Level {
 	springs := make([]Spring, len(sspawns))
 	spring_anim := AnimationObj {
 		tilesheet      = game_assets.spring_tex,
-		frame_duration = 0.14,
+		frame_duration = 0.06,
 		tile_count     = 4,
 		columns        = 4,
 		tile_w         = 16,
