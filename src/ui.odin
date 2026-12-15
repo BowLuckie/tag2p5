@@ -275,7 +275,7 @@ ui_map_select :: proc(game: ^Game) {
 
 ui_hud :: proc(game: ^Game) {
 	level := &game.levels[game.lvl_idx]
-	t := i32(level.game_time)
+	t := i32(math.ceil(level.game_time))
 	if UI()(
 	clay.ElementDeclaration {
 		layout = {sizing = fill(), padding = {top = 40}, childAlignment = {x = .Center}},

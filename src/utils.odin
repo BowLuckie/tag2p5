@@ -61,7 +61,9 @@ init_raylib :: proc() {
 	rl.SetConfigFlags({.WINDOW_RESIZABLE, .WINDOW_TOPMOST, .FULLSCREEN_MODE})
 	rl.SetTraceLogLevel(.WARNING)
 	rl.InitWindow(GAME_WIDTH, GAME_HEIGHT, "Tag 2.5")
-	rl.SetExitKey(.SLASH)
+	when ODIN_DEBUG {
+		rl.SetExitKey(.SLASH)
+	}
 	// rl.SetExitKey(.KEY_NULL)
 	rl.SetWindowMinSize(GAME_WIDTH * 0.1, GAME_HEIGHT * 0.1)
 	rl.SetTargetFPS(60)

@@ -44,8 +44,7 @@ update_game :: proc(game: ^Game, dt: f32) {
 	update_camera(lvl, dt)
 
 	lvl.game_time -= dt
-	if lvl.game_time < 0.8 {
-		lvl.game_time = 0
+	if lvl.game_time <= 0 {
 		game.play_state = .GameOver
 	}
 }
