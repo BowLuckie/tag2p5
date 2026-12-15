@@ -44,19 +44,18 @@ tilemap: pretty.json
 thumb: maynard.png
 ```
 
-player spawns are determined by the player spawner tile.
-
 | Key | Purpose |
 |-----|---------|
 | `name` | Display name shown on the map select screen |
 | `layer` | A parallax background image and its scroll factor (lower = slower, i.e. farther away) |
 | `tilemap` | Path to the Tiled JSON export |
-| `player` | Spawn position as `x y` (pixel coordinates); one `player` line per player |
 | `thumb` | Thumbnail image shown in the map select screen |
 
-### Tileset collision
+### Tileset properties
 
-Add a custom property (any name, type list of floats) to each tile in your Tiled tileset. The floats define a polyline as `(x0, y0, x1, y1, ...)` in normalized tile coordinates where `(0,0)` is top-left and `(1,1)` is bottom-right. Segments are drawn between consecutive points to form collision geometry.
+For spawn markers, add a **string** property named `player` or `spring` to the corresponding tile in Tiled. Leave its value empty. Place those tiles in the map to set spawn positions. The loader removes markers before generating collision and drawing the map. Tile indices don't matter.
+
+For collision, add a list of floats named `c` (legacy names also work). The floats define a polyline as `(x0, y0, x1, y1, ...)` in normalized tile coordinates where `(0,0)` is top-left and `(1,1)` is bottom-right. Segments are drawn between consecutive points to form collision geometry.
 
 Recommended tile size is 16×16, matching `PLAYER_RAD`.
 

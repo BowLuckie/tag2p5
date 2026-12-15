@@ -1,5 +1,6 @@
 package tag2p5
 
+import "core:encoding/json"
 import clay "ext:clay"
 import rl "vendor:raylib"
 
@@ -191,16 +192,8 @@ TiledTileDef :: struct {
 }
 
 TiledProperty :: struct {
-	value: []TiledPropListItem, // []f64
-}
-
-TiledPropListItem :: struct {
-	value: f64,
-}
-
-TileCollideData :: struct {
-	id:     u32,
-	points: []f64,
+	name:  string,
+	value: json.Value,
 }
 
 Tilemap :: struct {

@@ -16,11 +16,11 @@ render_game :: proc(game: ^Game, mpos: Vector2, target: rl.RenderTexture2D, dt: 
 		draw_parallax_layers(game^)
 
 		rl.BeginMode2D(game.levels[game.lvl_idx].gc)
-		// draw_segs(game.levels[game.lvl_idx].arena.segments)
 		draw_tilemap(game.levels[game.lvl_idx].arena.tilemap)
+		draw_segs(game.levels[game.lvl_idx].arena.segments)
 
 		for player in game.levels[game.lvl_idx].players {
-			draw_entity(player)
+			draw_entity(player, game.levels[game.lvl_idx].last_tag)
 		}
 
 		for &spring in game.levels[game.lvl_idx].springs {
@@ -76,7 +76,7 @@ mouse_pos :: proc() -> Vector2 {
 }
 
 @(private = "file")
-draw_entity :: proc(e: Player) {
+draw_entity :: proc(e: Player, immunity: f32) {
 	// this is to make sure sign isnt 0, becuase
 	// e.orientation is unlikley to ever be -0.002
 	sign: f32 = math.sign(e.orientation + 0.002)
@@ -90,9 +90,11 @@ draw_entity :: proc(e: Player) {
 		rl.WHITE,
 	)
 
-	if e.tagged {
+
+	if e.tagged && !(immunity > 0 && int(immunity * 10) % 2 == 1) {
 		draw_triangle(e)
 	}
+
 }
 
 draw_spring :: proc(e: ^Spring) {
@@ -119,7 +121,7 @@ draw_segs :: proc(segs: []Segment) {
 			Byte(rl.GetRandomValue(0, 255)),
 			255,
 		}
-		rl.DrawLineEx(seg.a, seg.b, 1, randomColor)
+		rl.DrawLineEx(seg.a, seg.b, 1, rl.RED)
 	}
 }
 

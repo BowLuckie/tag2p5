@@ -76,17 +76,17 @@ create_level :: proc(dirname: string, game_assets: GameAssets) -> Level {
 
 		case "tilemap":
 			assert(len(words) == 2)
-			tmap, segments, errt := load_tilemap(
+			tmap, segments, spawns, errt := load_tilemap(
 				fmt.aprintf("%s%s%s/%s", ASSET_DIR, ARENAS_DIR, dirname, words[1]),
 				dirname,
 				alloc,
 			)
 			if errt != nil {
-				fmt.panicf("an error occured loading the tilemap %w", errt)
+				fmt.panicf("Cannot load tilemap %s: %v", words[1], errt)
 			}
 			arena.tilemap = tmap
 			arena.segments = segments
-			ospawns = extract_spawners(&tmap)
+			ospawns = spawns
 
 		case "thumb":
 			assert(len(words) == 2)

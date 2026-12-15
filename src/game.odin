@@ -9,6 +9,7 @@ new_game :: proc(lvl_idx: int = 0) -> Game {
 		play_state          = .MainMenu,
 		levels              = load_levels(assets),
 		assets              = assets,
+		muted               = load_audio_settings(),
 		target              = rl.LoadRenderTexture(GAME_WIDTH, GAME_HEIGHT),
 		lvl_idx             = lvl_idx,
 		pending_restart_idx = -1,
@@ -29,6 +30,9 @@ restart_game :: proc(game: ^Game) {
 }
 
 update_game :: proc(game: ^Game, dt: f32) {
+	if !rl.IsWindowFocused() && game.play_state == .Playing {
+		game.play_state = .Paused
+	}
 	if game.play_state != .Playing {return}
 	lvl := &game.levels[game.lvl_idx]
 	for &player in lvl.players {
