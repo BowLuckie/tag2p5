@@ -79,14 +79,18 @@ button :: proc(
 	clicked := !fade_busy(game) && pressed && rl.IsMouseButtonReleased(.LEFT)
 	if icon != nil {
 		size: f32 = pressed ? 96 : selected || hover ? 128 : 112
-		if UI(id)(clay.ElementDeclaration{
+		if UI(id)(
+		clay.ElementDeclaration {
 			layout = {sizing = fixed(width, width), childAlignment = {x = .Center, y = .Center}},
-		}) {
-			if UI()(clay.ElementDeclaration{
+		},
+		) {
+			if UI()(
+			clay.ElementDeclaration {
 				layout = {sizing = fixed(size, size)},
 				image = {imageData = icon},
 				overlayColor = {255, 255, 255, 255 * a},
-			}) {}
+			},
+			) {}
 		}
 		return clicked
 	}
@@ -140,14 +144,16 @@ audio_button_start :: proc(state: GameState) -> int {
 }
 
 ui_audio_buttons :: proc(game: ^Game, a: f32) {
-	if UI(ID("audio_buttons"))(clay.ElementDeclaration{
+	if UI(ID("audio_buttons"))(
+	clay.ElementDeclaration {
 		layout = {childGap = 24},
 		floating = {
 			attachTo = .Root,
 			attachment = {element = .RightTop, parent = .RightTop},
 			offset = {-40, 16},
 		},
-	}) {
+	},
+	) {
 		for &icons, channel in game.assets.audio_icons {
 			muted := game.muted[channel]
 			icon := muted ? &icons.off : &icons.on
@@ -360,11 +366,7 @@ choose :: proc(game: ^Game, index: int) {
 	game.pressed_button = ""
 	start := audio_button_start(game.play_state)
 	if start >= 0 && index >= start {
-		channel := AudioChannel(index - start)
-		game.muted[channel] = !game.muted[channel]
-		if channel == .SFX && game.muted[channel] {
-			for _, sound in game.sounds do rl.StopSound(sound)
-		}
+		toggle_audio(game, AudioChannel(index - start))
 		return
 	}
 	game.menu_index = 0
@@ -395,6 +397,7 @@ choose :: proc(game: ^Game, index: int) {
 	}
 }
 
+// handles global naviagation keybinds, not movement for players
 handle_keypresses :: proc(game: ^Game) {
 	if fade_busy(game) do return
 	if rl.IsKeyPressed(.ESCAPE) {

@@ -1,6 +1,5 @@
 package tag2p5
 
-import "core:mem"
 import clay "ext:clay"
 import rl "vendor:raylib"
 
@@ -57,7 +56,7 @@ Game :: struct {
 	// similarly to `suicidal` this indacates what `level_idx` to restart to at the end of this frame
 	pending_restart_idx: int,
 
-	// a list of all the levels discovered by `create_game()`
+	// All levels discovered by load_levels().
 	levels:              []Level,
 
 	// an index into `levels` that points to the level that is being played
@@ -70,7 +69,6 @@ Game :: struct {
 	play_state:          GameState,
 	menu_index:          int,
 	pressed_button:      string,
-	defferred:            Maybe(Defferred),
 	fade:                Fade,
 
 	// memory storage feilds
@@ -83,18 +81,19 @@ Game :: struct {
 
 Level :: struct {
 	// the game camera. objects are places in absolute positions and the camera does the rest of the work
-	gc:        rl.Camera2D,
+	gc:            rl.Camera2D,
 	// information about the way this level looks and its collision
-	arena:     Arena,
+	arena:         Arena,
 	// players are arena specifc, becuase they might have diffrent spawns
-	players:   []Player,
-	springs:   []Spring,
+	players:       []Player,
+	springs:       []Spring,
 	// counts down from `TAG_IMMUNITY` to 0
-	last_tag:  Timer,
+	last_tag:      Timer,
 	// counts down from `GAME_TIME` to 0
-	game_time: Timer,
-	thumb:     Texture2D,
-	title:     string,
+	game_time:     Timer,
+	thumb:         Texture2D,
+	title:         string,
+	entity_spawns: Ospawns,
 }
 
 Arena :: struct {
@@ -104,18 +103,13 @@ Arena :: struct {
 	bg_layers: []ParallaxLayer,
 	segments:  []Segment,
 	arena_buf: []Byte,
-	memarena:  mem.Arena,
 }
 
 GameAssets :: struct {
 	audio_icons: [AudioChannel]AudioIcons,
 	cursor_tex:  Texture2D,
 	menu_bg_tex: Texture2D,
-}
-
-Defferred :: struct {
-	action:    proc(game: ^Game),
-	remaining: Timer,
+	spring_tex:  Texture2D,
 }
 
 Player :: struct {
@@ -217,7 +211,6 @@ Tilemap :: struct {
 	tileset_tex:   Texture2D,
 	first_gid:     int,
 	columns:       int,
-	collide_data:  map[u32][]f64,
 }
 
 Ospawns :: struct {
