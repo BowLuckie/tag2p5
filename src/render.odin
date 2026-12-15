@@ -17,7 +17,7 @@ render_game :: proc(game: ^Game, mpos: Vector2, target: rl.RenderTexture2D, dt: 
 
 		rl.BeginMode2D(game.levels[game.lvl_idx].gc)
 		draw_tilemap(game.levels[game.lvl_idx].arena.tilemap)
-		draw_segs(game.levels[game.lvl_idx].arena.segments)
+		// draw_segs(game.levels[game.lvl_idx].arena.segments)
 
 		for player in game.levels[game.lvl_idx].players {
 			draw_entity(player, game.levels[game.lvl_idx].last_tag)

@@ -12,18 +12,31 @@ p1 is controlled by A and D keys and p2 is left and right arrows.
 Requires the [Odin compiler](https://odin-lang.org/) with vendor libraries installed.
 
 ```sh
-make build    # build only
+make build    # debug build: build/debug/tag2p5
 make          # build and run
-just gdb      # build and run under gdb
+make gdb      # build and run under gdb
+make release  # Linux and Windows x64 ZIPs
+make linux    # Linux x64 ZIP only
+make windows  # Windows x64 ZIP only
+make clean    # remove build outputs, keeping cached dependencies
 ```
 
-Or manually:
+### Release builds from x86-64 Linux
 
-```sh
-mkdir -p build
-odin build src -debug -collection:ext=./ext/ -define:RAYLIB_SHARED=false -extra-linker-flags:-L.cache/odin -out:build/main
-./build/main
-```
+`make release` (or `bash scripts/package.sh`) builds both platforms and asks
+for the version once. Each build stages the optimized game and assets in
+`build/release/<platform>/` and writes a ZIP to `build/dist/` that extracts into a single
+`tag2p5-<platform>/` folder. Run the game from that folder so it can find `assets/`.
+
+- `make linux` → `tag2p5-linux-x64.zip`. Run `./tag2p5`. Raylib is linked statically.
+- `make windows` → `tag2p5-windows-x64.zip`. Run `tag2p5.exe` alongside the bundled `raylib.dll`.
+
+Press Enter for the names above, or enter
+`v1.1.0-beta.1` for a name like `tag2p5-linux-x64-v1.1.0-beta.1.zip`.
+To skip the prompt, pass the version directly: `make release VERSION=v1.1.0-beta.1`.
+
+Packaging uses Bash and `bsdtar`. Install `curl` and `sha256sum` for dependency
+downloads, plus `lld-link` for Windows. Downloads are verified and cached in `.cache/`.
 
 ## Making Maps
 
@@ -41,7 +54,7 @@ layer: bg3.png 0.6
 layer: bg2.png 1
 layer: bg.png 1.2
 tilemap: pretty.json
-thumb: maynard.png
+thumb: grasscover.png
 ```
 
 | Key | Purpose |

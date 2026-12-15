@@ -13,10 +13,8 @@ load_levels :: proc(assets: GameAssets) -> []Level {
 	defer rl.UnloadDirectoryFiles(arenas_dir)
 
 	for path in arenas_dir.paths[:arenas_dir.count] {
-		parts := strings.split(string(path), "/")
-		dirname := parts[len(parts) - 1]
+		dirname := os.base(string(path))
 		append(&levels, create_level(dirname, assets))
-		delete(parts)
 	}
 
 	return levels[:]

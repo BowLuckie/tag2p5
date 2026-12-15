@@ -1,26 +1,44 @@
-BIN  := build/main
-SRCS := $(shell find src -name '*.odin')
+BIN := build/debug/tag2p5
+LINUX_BIN := build/release/linux-x64/tag2p5
+SRCS := $(shell find src ext -name '*.odin')
 
 COLLECTIONS := -collection:ext=./ext/
 
-RAY_DIR := $(shell odin root)/vendor/raylib/linux
+RAY_DIR := $(abspath $(shell odin root)/vendor/raylib/linux)
+STATIC_FLAGS := -define:RAYLIB_SHARED=false
+STATIC_RAY := $(RAY_DIR)/libraylib.a
+ifeq ($(wildcard $(STATIC_RAY)),)
+RAY_ARCHIVE := .cache/odin$(RAY_DIR)/libraylib.a
+STATIC_RAY := $(RAY_ARCHIVE)
+STATIC_FLAGS += -extra-linker-flags:-L.cache/odin
+endif
+
 ifeq ($(shell uname -sm),Linux x86_64)
 ifneq ($(shell test -L "$(RAY_DIR)/libraylib.so.600" && test ! -e "$(RAY_DIR)/libraylib.so.600" && echo broken),)
-RAY_ARCHIVE := .cache/odin$(RAY_DIR)/libraylib.a
-RAY_FLAGS := -define:RAYLIB_SHARED=false -extra-linker-flags:-L.cache/odin
+DEBUG_RAY := $(STATIC_RAY)
+RAY_FLAGS := $(STATIC_FLAGS)
 endif
 endif
 
-.PHONY: default build gdb clean
+.PHONY: default build release linux windows linux-bin gdb clean
 
 default: build
 	./$(BIN)
 
 build: $(BIN)
 
-$(BIN): $(SRCS) makefile $(RAY_ARCHIVE)
-	mkdir -p build
+release linux windows:
+	bash scripts/package.sh $@
+
+linux-bin: $(LINUX_BIN)
+
+$(BIN): $(SRCS) makefile $(DEBUG_RAY)
+	mkdir -p $(@D)
 	odin build src -debug $(COLLECTIONS) $(RAY_FLAGS) -out:$(BIN)
+
+$(LINUX_BIN): $(SRCS) makefile $(STATIC_RAY)
+	mkdir -p $(@D)
+	odin build src -target:linux_amd64 -o:speed $(COLLECTIONS) $(STATIC_FLAGS) -out:$@
 
 ifdef RAY_ARCHIVE
 $(RAY_ARCHIVE):
